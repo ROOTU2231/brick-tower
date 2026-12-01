@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>함께 쌓는 벽돌 타워 🧱</title>
+<style>
+  :root { --panel: rgba(22, 24, 40, .82); --panel2: rgba(255,255,255,.07); --text: #f1f2ff; --muted: #a9abcf; --accent: #ffcf6b; --accent2: #ff8a5b; --ok: #7be0a6; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: #9fd3ff; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .glass { background: var(--panel); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  #hud { position: fixed; top: 12px; left: 12px; padding: 12px 14px; min-width: 210px; }
+  .res { display: flex; align-items: baseline; gap: 8px; font-size: 24px; }
+  .res b { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .res small { font-size: 12px; color: var(--muted); }
+  .small { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  #side { position: fixed; top: 12px; right: 12px; width: 330px; max-height: calc(100% - 140px); display: flex; flex-direction: column; }
+  #side.collapsed .tabbody, #side.collapsed .tabs { display: none; }
+  #sideHead { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 0; }
+  #sideHead b { font-size: 15px; }
+  .tabs { display: flex; gap: 4px; padding: 8px 10px 0; }
+  .tabs button { flex: 1; background: var(--panel2); color: var(--muted); border: none; padding: 8px 4px; border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 700; }
+  .tabs button.on { background: var(--accent2); color: white; }
+  .tabbody { overflow-y: auto; padding: 10px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-bottom: 7px; background: var(--panel2); border-radius: 11px; cursor: pointer; border: 2px solid transparent; }
+  .item.can:hover { border-color: var(--accent2); }
+  .item.cant { opacity: .5; cursor: not-allowed; }
+  .item .icon { font-size: 24px; width: 30px; text-align: center; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .name { font-weight: 700; font-size: 14px; }
+  .item .desc { font-size: 11.5px; color: var(--muted); }
+  .item .right { text-align: right; font-size: 13px; }
+  .item .cost { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .item .lv { font-size: 11px; color: var(--muted); }
+  h3 { margin: 6px 2px 8px; font-size: 13px; color: var(--accent); }
+  .btn { background: var(--accent2); color: #fff; border: none; padding: 9px 14px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  .btn:disabled { background: #555a7a; cursor: not-allowed; }
+  .btn.ghost { background: transparent; border: 1px solid #555a7a; color: var(--muted); font-weight: 500; }
+  .iconbtn { background: none; border: none; color: var(--text); font-size: 18px; cursor: pointer; }
+  input[type=text] { background: rgba(255,255,255,.1); border: 1px solid #555a7a; color: var(--text); padding: 9px 10px; border-radius: 9px; font-size: 14px; width: 100%; }
+  .row { display: flex; gap: 6px; margin: 6px 0; }
+  .code { font-size: 30px; font-weight: 800; letter-spacing: 6px; color: var(--accent); text-align: center; padding: 8px; background: var(--panel2); border-radius: 10px; margin: 6px 0; user-select: all; }
+  .players div { padding: 4px 0; font-size: 13px; }
+  #bottom { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 10px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); }
+  #palette { display: flex; gap: 5px; }
+  #palette button { width: 28px; height: 28px; border-radius: 8px; border: 3px solid transparent; cursor: pointer; }
+  #palette button.on { border-color: #fff; transform: scale(1.1); }
+  #modeBtn { min-width: 92px; }
+  #modeBtn.remove { background: #d9534f; }
+  #bake { font-size: 17px; padding: 12px 20px; background: linear-gradient(135deg, #ff9a5b, #e0533a); }
+  #bake:active { transform: scale(.95); }
+  #bake small { opacity: .85; font-size: 12px; }
+  #skillbar { position: fixed; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .skillbtn { position: relative; width: 58px; height: 58px; border-radius: 14px; border: none; font-size: 26px; cursor: pointer; background: var(--panel); color: #fff; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .skillbtn .cdmask { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.6); pointer-events: none; }
+  .skillbtn .cdtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; pointer-events: none; }
+  .skillbtn.active { box-shadow: 0 0 0 3px var(--accent), 0 0 18px var(--accent); }
+  #toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 10px; background: rgba(22,24,40,.92); border: 1px solid var(--accent2); opacity: 0; transition: opacity .3s; pointer-events: none; font-size: 14px; z-index: 10; text-align: center; max-width: 90%; }
+  #toast.show { opacity: 1; }
+  .float { position: fixed; pointer-events: none; font-weight: 800; color: var(--accent); text-shadow: 0 2px 6px rgba(0,0,0,.6); animation: up .9s ease-out forwards; z-index: 5; }
+  @keyframes up { to { transform: translateY(-60px); opacity: 0; } }
+  #buffbar { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-weight: 700; color: var(--accent); display: none; }
+  .hidden { display: none !important; }
+  @media (max-width: 760px) {
+    #hud { padding: 8px 10px; min-width: 0; }
+    .res { font-size: 18px; }
+    #side { width: calc(100% - 24px); top: auto; bottom: 150px; max-height: 45%; }
+    #skillbar { bottom: 150px; }
+    #side:not(.collapsed) ~ #skillbar { display: none; }
+  }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="glass">
+  <div class="res"><span>🧱</span><b id="bricks">0</b><small id="brickRate"></small></div>
+  <div class="res"><span>🪙</span><b id="coins">0</b><small id="coinRate"></small></div>
+  <div class="small" id="heightInfo"></div>
+  <div class="small" id="goalInfo"></div>
+  <div class="small" id="netInfo"></div>
+</div>
+
+<div id="side" class="glass">
+  <div id="sideHead"><b>🏗️ 건설 본부</b><button class="iconbtn" id="sideToggle" title="접기/펴기">▾</button></div>
+  <div class="tabs">
+    <button data-tab="prod" class="on">🏭 생산</button>
+    <button data-tab="skill">✨ 스킬</button>
+    <button data-tab="multi">👥 함께</button>
+  </div>
+  <div class="tabbody" id="tab-prod"></div>
+  <div class="tabbody hidden" id="tab-skill">
+    <h3>액티브 스킬 (한 번 배우면 계속 사용)</h3>
+    <div id="activeList"></div>
+    <h3>패시브 스킬 (레벨업)</h3>
+    <div id="passiveList"></div>
+  </div>
+  <div class="tabbody hidden" id="tab-multi">
+    <h3>내 이름</h3>
+    <input type="text" id="nameInput" maxlength="12">
+    <div id="multiSolo">
+      <h3 style="margin-top:14px">방 만들기</h3>
+      <div class="small">방을 만들면 지금 내 건물이 함께 쌓는 건물이 돼요. 코드를 친구에게 알려주세요.</div>
+      <div class="row"><button class="btn" id="hostBtn" style="flex:1">🏠 방 만들기</button></div>
+      <h3 style="margin-top:14px">친구 방에 들어가기</h3>
+      <div class="row"><input type="text" id="codeInput" placeholder="코드 5자리" maxlength="5" style="text-transform:uppercase"><button class="btn" id="joinBtn">참가</button></div>
+      <div class="small">참가하는 동안 내 건물은 따로 보관되고, 나오면 돌아와요. 내 벽돌·코인·스킬은 그대로 써요.</div>
+    </div>
+    <div id="multiOn" class="hidden">
+      <div class="small" id="roomLabel">방 코드</div>
+      <div class="code" id="roomCode">-----</div>
+      <div class="small" id="shareHint"></div>
+      <h3 style="margin-top:12px">함께하는 사람</h3>
+      <div class="players" id="playerList"></div>
+      <div class="small">👥 함께하는 사람 1명당 코인 수입 +20%! ⚡벽돌 폭풍은 모두에게 적용돼요.</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="cheerBtn">📣 응원 보내기</button><button class="btn ghost" id="leaveBtn">🚪 나가기</button></div>
+    </div>
+    <h3 style="margin-top:18px">설정</h3>
+    <div class="row"><button class="btn ghost" id="saveBtn">💾 저장</button><button class="btn ghost" id="resetBtn">🗑️ 처음부터</button></div>
+    <div class="small">조작: 드래그로 회전 · 휠/두 손가락으로 확대 · 오른쪽 드래그로 이동 · 클릭/탭으로 벽돌 놓기 · 스페이스바로 굽기</div>
+  </div>
+</div>
+
+<div id="skillbar"></div>
+<div id="buffbar" class="glass"></div>
+
+<div id="bottom" class="glass">
+  <div id="palette"></div>
+  <button class="btn ghost" id="focusBtn" title="건물 보기">🎯</button>
+  <button class="btn" id="modeBtn">🧱 쌓기</button>
+  <button class="btn" id="bake">🔥 벽돌 굽기 <small id="clickVal">+1</small></button>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ================= 데이터 =================
+const GRID = 14, MAX_H = 80, BH = 0.5, CAP = GRID * GRID * MAX_H;
+const COLORS = ['#c0533a', '#e08a4c', '#ecc77d', '#f3efe4', '#8d929b', '#4f78a8', '#5f9e6a', '#7b4f9e', '#33333f'];
+
+const PRODUCERS = [
+  { id: 'helper',  icon: '🧑‍🔧', name: '견습 벽돌공', base: 10,    rate: 0.3, desc: '벽돌을 하나씩 빚어요' },
+  { id: 'kiln',    icon: '🔥', name: '흙 가마',     base: 80,    rate: 2,   desc: '한 번에 여러 장을 구워요' },
+  { id: 'factory', icon: '🏭', name: '벽돌 공장',   base: 700,   rate: 12,  desc: '대량 생산 라인' },
+  { id: 'robot',   icon: '🤖', name: '로봇 벽돌공', base: 6000,  rate: 70,  desc: '쉬지 않고 일해요' },
+  { id: 'portal',  icon: '🌀', name: '차원 벽돌문', base: 60000, rate: 400, desc: '다른 차원에서 벽돌이 와요' },
+];
+const PASSIVES = [
+  { id: 'arm',   icon: '💪', name: '튼튼한 팔',   base: 15,  g: 1.7, max: 50, eff: lv => `굽기 한 번에 +${1 + lv}개` },
+  { id: 'art',   icon: '🏛️', name: '건축 미학',   base: 40,  g: 2.0, max: 40, eff: lv => `코인 수입 ×${Math.pow(1.25, lv).toFixed(2)}` },
+  { id: 'sky',   icon: '📏', name: '마천루의 꿈', base: 120, g: 2.3, max: 30, eff: lv => `1층마다 코인 수입 +${Math.round((0.05 + 0.03 * lv) * 100)}%` },
+  { id: 'gear',  icon: '⚙️', name: '자동화 기술', base: 150, g: 2.1, max: 40, eff: lv => `벽돌 생산 ×${Math.pow(1.25, lv).toFixed(2)}` },
+  { id: 'crane', icon: '🏗️', name: '자동 크레인', base: 200, g: 2.4, max: 20, eff: lv => lv ? `1초에 ${lv}개씩 자동으로 쌓기` : '벽돌을 자동으로 쌓아줘요' },
+];
+const ACTIVES = [
+  { id: 'storm', icon: '⚡', name: '벽돌 폭풍',   unlock: 100,  cd: 60,  desc: '20초 동안 굽기 ×10, 생산 ×3 (함께하는 친구 모두에게!)' },
+  { id: 'mega',  icon: '🏗️', name: '대형 크레인', unlock: 400,  cd: 45,  desc: '가진 벽돌로 최대 25개를 한 번에 쌓아요' },
+  { id: 'rent',  icon: '💰', name: '임대료 수금', unlock: 1500, cd: 120, desc: '코인 수입 90초치를 바로 받아요' },
+];
+const GOALS = [
+  { h: 3, r: 20, t: '오두막' }, { h: 8, r: 150, t: '2층 집' }, { h: 15, r: 1000, t: '아파트' },
+  { h: 25, r: 8000, t: '빌딩' }, { h: 40, r: 60000, t: '고층 빌딩' }, { h: 60, r: 5e5, t: '마천루' }, { h: 80, r: 5e6, t: '하늘 끝 탑' },
+];
+
+// ================= 상태 =================
+const SAVE_KEY = 'brick-tower-v1';
+function fresh() {
+  return {
+    bricks: 0, coins: 0, clicks: 0, placed: 0,
+    prod: Object.fromEntries(PRODUCERS.map(p => [p.id, 0])),
+    pas: Object.fromEntries(PASSIVES.map(p => [p.id, 0])),
+    act: {}, cd: {}, goals: [], color: 0, crane: true,
+    name: '벽돌공' + Math.floor(100 + Math.random() * 900),
+    solo: [], last: Date.now(),
+  };
+}
+let S = fresh();
+let stormUntil = 0;
+
+// ================= 3D 장면 =================
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9fd3ff');
+scene.fog = new THREE.Fog('#9fd3ff', 60, 140);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+camera.position.set(14, 13, 18);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 1.5, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
+controls.minDistance = 4; controls.maxDistance = 90;
+
+scene.add(new THREE.HemisphereLight('#ffffff', '#6b8f5a', 0.9));
+const sun = new THREE.DirectionalLight('#fff4e0', 1.6);
+sun.position.set(18, 40, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 45, bottom: -14, near: 1, far: 120 });
+scene.add(sun);
+
+// 바닥
+const outer = new THREE.Mesh(new THREE.CircleGeometry(120, 48), new THREE.MeshStandardMaterial({ color: '#7fb069' }));
+outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; outer.receiveShadow = true; scene.add(outer);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(GRID, GRID), new THREE.MeshStandardMaterial({ color: '#c9b48a' }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const gridHelper = new THREE.GridHelper(GRID, GRID, '#8c7a55', '#a8956c');
+gridHelper.position.y = 0.005; scene.add(gridHelper);
+
+// 벽돌 텍스처 (줄눈 무늬)
+function brickTexture() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 64);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`; g.fillRect(Math.random() * 128, Math.random() * 64, 2, 2); }
+  g.strokeStyle = '#b5b0a8'; g.lineWidth = 6; g.strokeRect(0, 0, 128, 64);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const brickGeo = new THREE.BoxGeometry(1, BH, 1);
+const inst = new THREE.InstancedMesh(brickGeo, new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.85 }), CAP);
+inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+inst.count = 0; inst.castShadow = true; inst.receiveShadow = true; inst.frustumCulled = false;
+scene.add(inst);
+const colorObjs = COLORS.map(h => new THREE.Color(h));
+
+// 미리보기 벽돌
+const ghostMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false });
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, BH * 1.04, 1.02), ghostMat);
+ghost.visible = false; scene.add(ghost);
+
+// ================= 벽돌 데이터 =================
+const bricks = new Map(); // "x,y,z" -> {x,y,z,c,i}
+const order = [];
+const colTop = new Map(); // "x,z" -> 맨 위 층 수
+let height = 0;
+const K = (x, y, z) => x + ',' + y + ',' + z;
+const M4 = new THREE.Matrix4();
+const toWorld = (x, y, z) => new THREE.Vector3(x - GRID / 2 + 0.5, y * BH + BH / 2, z - GRID / 2 + 0.5);
+
+function setInst(i, b) {
+  const p = toWorld(b.x, b.y, b.z);
+  M4.makeTranslation(p.x, p.y, p.z);
+  inst.setMatrixAt(i, M4); inst.setColorAt(i, colorObjs[b.c] || colorObjs[0]);
+}
+function refresh() {
+  inst.count = order.length;
+  inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
+  inst.boundingSphere = null; inst.boundingBox = null;
+  colTop.clear(); height = 0;
+  for (const b of bricks.values()) {
+    const ck = b.x + ',' + b.z;
+    if ((colTop.get(ck) || 0) < b.y + 1) colTop.set(ck, b.y + 1);
+    if (b.y + 1 > height) height = b.y + 1;
+  }
+}
+function addBrick(x, y, z, c, noRefresh) {
+  const k = K(x, y, z);
+  if (bricks.has(k)) return false;
+  const b = { x, y, z, c, i: order.length };
+  order.push(k); bricks.set(k, b); setInst(b.i, b);
+  if (!noRefresh) refresh();
+  return true;
+}
+function removeBrick(x, y, z) {
+  const k = K(x, y, z), b = bricks.get(k);
+  if (!b) return false;
+  const last = order.length - 1;
+  if (b.i !== last) { const lb = bricks.get(order[last]); order[b.i] = order[last]; lb.i = b.i; setInst(b.i, lb); }
+  order.pop(); bricks.delete(k); refresh();
+  return true;
+}
+function clearBricks() { bricks.clear(); order.length = 0; refresh(); }
+function serialize() { return order.map(k => { const b = bricks.get(k); return [b.x, b.y, b.z, b.c]; }); }
+function loadBricks(arr) { clearBricks(); for (const [x, y, z, c] of arr || []) addBrick(x, y, z, c, true); refresh(); }
+
+const inBounds = (x, y, z) => x >= 0 && z >= 0 && x < GRID && z < GRID && y >= 0 && y < MAX_H;
+function supported(x, y, z) {
+  if (y === 0) return true;
+  return [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].some(([a, b, c]) => bricks.has(K(x + a, y + b, z + c)));
+}
+const pending = new Set();
+function canPlace(x, y, z) { const k = K(x, y, z); return inBounds(x, y, z) && !bricks.has(k) && !pending.has(k) && supported(x, y, z); }
+
+// ================= 계산 =================
+const now = () => Date.now();
+const storm = () => now() < stormUntil;
+const playerCount = () => net.role === 'solo' ? 1 : net.players.length || 1;
+const clickVal = () => (1 + S.pas.arm) * (storm() ? 10 : 1);
+const brickRate = () => PRODUCERS.reduce((s, p) => s + p.rate * S.prod[p.id], 0) * Math.pow(1.25, S.pas.gear) * (storm() ? 3 : 1);
+const coinRate = () => bricks.size * 0.1 * (1 + height * (0.05 + 0.03 * S.pas.sky)) * Math.pow(1.25, S.pas.art) * (1 + 0.2 * (playerCount() - 1));
+const prodCost = p => Math.ceil(p.base * Math.pow(1.15, S.prod[p.id]));
+const pasCost = p => Math.ceil(p.base * Math.pow(p.g, S.pas[p.id]));
+
+const UNITS = ['', '만', '억', '조', '경', '해'];
+function fmt(n) {
+  if (n < 10 && n % 1 !== 0) return n.toFixed(1);
+  if (n < 1e4) return Math.floor(n).toLocaleString();
+  const idx = Math.min(Math.floor(Math.log10(n) / 4), UNITS.length - 1);
+  const v = n / Math.pow(10, idx * 4);
+  return (v < 100 ? v.toFixed(2) : v < 1000 ? v.toFixed(1) : Math.floor(v).toLocaleString()) + UNITS[idx];
+}
+
+// ================= 행동 =================
+function tryPlace(x, y, z, c, quiet) {
+  if (S.bricks < 1) { if (!quiet) toast('벽돌이 없어요! 🔥 벽돌 굽기를 눌러 만들어요'); return false; }
+  if (!canPlace(x, y, z)) return false;
+  S.bricks -= 1; S.placed++;
+  if (net.role === 'client') { pending.add(K(x, y, z)); net.conn.send({ t: 'place', x, y, z, c }); }
+  else { addBrick(x, y, z, c); if (net.role === 'host') broadcast({ t: 'placed', x, y, z, c, by: 'host' }); }
+  return true;
+}
+function tryRemove(x, y, z) {
+  if (!bricks.has(K(x, y, z))) return;
+  if (net.role === 'client') { net.conn.send({ t: 'remove', x, y, z }); return; }
+  if (removeBrick(x, y, z)) { S.bricks += 1; if (net.role === 'host') broadcast({ t: 'removed', x, y, z, by: 'host' }); }
+}
+// 자동으로 쌓을 자리: 이미 지은 자리(바닥 모양) 중 가장 낮은 기둥 위
+function autoSpot() {
+  let cand = [];
+  if (colTop.size === 0) { const m = Math.floor(GRID / 2); cand = [[m, 0, m]]; }
+  else {
+    let min = Infinity;
+    for (const [ck, top] of colTop) {
+      const [x, z] = ck.split(',').map(Number);
+      let y = top; while (y < MAX_H && (bricks.has(K(x, y, z)) || pending.has(K(x, y, z)))) y++;
+      if (y >= MAX_H) continue;
+      if (y < min) { min = y; cand = [[x, y, z]]; } else if (y === min) cand.push([x, y, z]);
+    }
+  }
+  return cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+}
+function autoPlace(n) {
+  let done = 0;
+  for (let i = 0; i < n; i++) {
+    const s = autoSpot(); if (!s) break;
+    if (!tryPlace(s[0], s[1], s[2], S.color, true)) break;
+    done++;
+  }
+  return done;
+}
+
+function bake(ev) {
+  const v = clickVal();
+  S.bricks += v; S.clicks++;
+  const r = document.getElementById('bake').getBoundingClientRect();
+  floatText('+' + fmt(v) + '🧱', ev && ev.clientX ? ev.clientX : r.left + r.width / 2, ev && ev.clientY ? ev.clientY - 20 : r.top);
+  renderUI();
+}
+
+function useActive(id) {
+  const a = ACTIVES.find(x => x.id === id);
+  if (!S.act[id] || (S.cd[id] || 0) > now()) return;
+  if (id === 'storm') {
+    applyStorm(20, S.name);
+    if (net.role === 'host') broadcast({ t: 'buff', dur: 20, from: S.name });
+    if (net.role === 'client') net.conn.send({ t: 'buff', dur: 20, from: S.name });
+  } else if (id === 'mega') {
+    const n = autoPlace(25);
+    if (!n) { toast('쌓을 벽돌이 없어요'); return; }
+    toast(`🏗️ 대형 크레인이 벽돌 ${n}개를 쌓았어요!`);
+  } else if (id === 'rent') {
+    const g = coinRate() * 90;
+    S.coins += g; toast(`💰 임대료 ${fmt(g)} 코인을 받았어요!`);
+  }
+  S.cd[id] = now() + a.cd * 1000;
+  renderUI();
+}
+function applyStorm(dur, from) {
+  stormUntil = Math.max(stormUntil, now() + dur * 1000);
+  toast(`⚡ ${from}님의 벽돌 폭풍! ${dur}초 동안 굽기 ×10, 생산 ×3`);
+}
+
+// ================= 멀티플레이 (PeerJS, 방 코드) =================
+const net = { role: 'solo', peer: null, conns: new Map(), conn: null, myId: 'host', code: '', players: [] };
+const PREFIX = 'brickco-tower-';
+function genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+function peerOk() { if (typeof Peer === 'undefined') { toast('멀티플레이 기능을 불러오지 못했어요. 새로고침 해보세요'); return false; } return true; }
+function broadcast(msg, except) { for (const [id, c] of net.conns) if (id !== except && c.open) c.send(msg); }
+function hostPlayers() {
+  net.players = [{ name: S.name + ' (방장)' }, ...[...net.conns.values()].filter(c => c._name).map(c => ({ name: c._name }))];
+  broadcast({ t: 'players', list: net.players });
+  renderMulti();
+}
+
+function hostRoom(tries = 0) {
+  if (!peerOk() || net.role !== 'solo') return;
+  const code = genCode();
+  const peer = new Peer(PREFIX + code.toLowerCase());
+  net.peer = peer;
+  toast('방을 만드는 중…');
+  peer.on('open', () => { net.role = 'host'; net.code = code; net.myId = 'host'; hostPlayers(); toast('🏠 방을 만들었어요! 코드: ' + code); });
+  peer.on('connection', conn => {
+    conn.on('open', () => net.conns.set(conn.peer, conn));
+    conn.on('data', d => hostHandle(conn, d));
+    conn.on('close', () => { const n = conn._name; net.conns.delete(conn.peer); if (n) toast(`👋 ${n}님이 나갔어요`); hostPlayers(); });
+    conn.on('error', () => {});
+  });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id' && tries < 3) { peer.destroy(); net.peer = null; hostRoom(tries + 1); return; }
+    if (net.role === 'solo') { peer.destroy(); net.peer = null; }
+    toast('연결 오류: ' + e.type);
+  });
+  peer.on('disconnected', () => { if (net.role === 'host' && !peer.destroyed) peer.reconnect(); });
+}
+function hostHandle(conn, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello') {
+    conn._name = String(d.name || '친구').slice(0, 12);
+    net.conns.set(conn.peer, conn);
+    conn.send({ t: 'init', bricks: serialize(), stormLeft: Math.max(0, (stormUntil - now()) / 1000) });
+    toast(`🎉 ${conn._name}님이 들어왔어요!`);
+    hostPlayers();
+  } else if (d.t === 'place') {
+    const { x, y, z, c } = d;
+    if ([x, y, z, c].every(Number.isInteger) && inBounds(x, y, z) && !bricks.has(K(x, y, z)) && supported(x, y, z)) {
+      addBrick(x, y, z, c);
+      broadcast({ t: 'placed', x, y, z, c, by: conn.peer });
+    } else conn.send({ t: 'reject', x, y, z });
+  } else if (d.t === 'remove') {
+    if (removeBrick(d.x, d.y, d.z)) broadcast({ t: 'removed', x: d.x, y: d.y, z: d.z, by: conn.peer });
+  } else if (d.t === 'buff') {
+    const dur = Math.min(Number(d.dur) || 0, 20);
+    applyStorm(dur, conn._name || '친구');
+    broadcast({ t: 'buff', dur, from: conn._name || '친구' }, conn.peer);
+  } else if (d.t === 'cheer') {
+    toast(`📣 ${conn._name}님의 응원: 화이팅!`);
+    broadcast({ t: 'cheer', from: conn._name }, conn.peer);
+  }
+}
+
+function joinRoom(code) {
+  if (!peerOk() || net.role !== 'solo') return;
+  code = code.trim().toUpperCase();
+  if (code.length !== 5) { toast('코드 5자리를 입력해 주세요'); return; }
+  save();
+  const peer = new Peer();
+  net.peer = peer;
+  toast('방에 연결하는 중…');
+  peer.on('open', id => {
+    const conn = peer.connect(PREFIX + code.toLowerCase(), { reliable: true });
+    conn.on('open', () => {
+      net.role = 'client'; net.conn = conn; net.myId = id; net.code = code;
+      conn.send({ t: 'hello', name: S.name });
+    });
+    conn.on('data', clientHandle);
+    conn.on('close', () => leave('호스트와 연결이 끊어졌어요'));
+  });
+  peer.on('error', e => {
+    if (e.type === 'peer-unavailable') toast('그 코드의 방을 찾을 수 없어요 😢');
+    else toast('연결 오류: ' + e.type);
+    if (net.role !== 'client') { peer.destroy(); net.peer = null; }
+  });
+}
+function clientHandle(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'init') {
+    pending.clear(); loadBricks(d.bricks);
+    if (d.stormLeft > 0) stormUntil = now() + d.stormLeft * 1000;
+    toast('🎉 방에 들어왔어요! 함께 쌓아봐요'); focusBuilding(); renderMulti();
+  } else if (d.t === 'placed') {
+    const k = K(d.x, d.y, d.z);
+    if (pending.has(k) && d.by !== net.myId) { pending.delete(k); S.bricks += 1; S.placed--; }
+    pending.delete(k); addBrick(d.x, d.y, d.z, d.c);
+  } else if (d.t === 'reject') {
+    const k = K(d.x, d.y, d.z);
+    if (pending.delete(k)) { S.bricks += 1; S.placed--; }
+  } else if (d.t === 'removed') {
+    removeBrick(d.x, d.y, d.z);
+    if (d.by === net.myId) S.bricks += 1;
+  } else if (d.t === 'players') { net.players = d.list || []; renderMulti(); }
+  else if (d.t === 'buff') applyStorm(Math.min(Number(d.dur) || 0, 20), d.from || '친구');
+  else if (d.t === 'cheer') toast(`📣 ${d.from}님의 응원: 화이팅!`);
+}
+function leave(msg) {
+  if (net.role === 'solo') return;
+  const wasClient = net.role === 'client';
+  for (const c of net.conns.values()) try { c.close(); } catch (e) {}
+  net.conns.clear();
+  const p = net.peer; net.peer = null; net.conn = null;
+  net.role = 'solo'; net.players = []; net.code = '';
+  try { p && p.destroy(); } catch (e) {}
+  if (wasClient) {
+    for (const k of pending) { S.bricks += 1; S.placed--; }
+    pending.clear(); loadBricks(S.solo);
+  }
+  toast(msg || '방에서 나왔어요');
+  renderMulti(); save();
+}
+
+// ================= 입력 =================
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let mode = 'build';
+function pick(ev) {
+  const r = canvas.getBoundingClientRect();
+  pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([inst, ground], false);
+  if (!hits.length) return null;
+  const h = hits[0];
+  if (h.object === inst) {
+    const b = bricks.get(order[h.instanceId]);
+    if (!b) return null;
+    if (mode === 'remove') return { x: b.x, y: b.y, z: b.z, remove: true };
+    const n = h.face.normal;
+    return { x: b.x + Math.round(n.x), y: b.y + Math.round(n.y), z: b.z + Math.round(n.z) };
+  }
+  if (mode === 'remove') return null;
+  return { x: Math.floor(h.point.x + GRID / 2), y: 0, z: Math.floor(h.point.z + GRID / 2) };
+}
+function showGhost(cell) {
+  if (!cell) { ghost.visible = false; return; }
+  const ok = cell.remove || (canPlace(cell.x, cell.y, cell.z) && S.bricks >= 1);
+  if (!cell.remove && !inBounds(cell.x, cell.y, cell.z)) { ghost.visible = false; return; }
+  ghost.position.copy(toWorld(cell.x, cell.y, cell.z));
+  ghostMat.color.set(cell.remove ? '#ff4d4d' : ok ? COLORS[S.color] : '#ff4d4d');
+  ghostMat.opacity = cell.remove ? 0.55 : 0.45;
+  ghost.visible = true;
+}
+let down = null;
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
+canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) showGhost(pick(e)); });
+canvas.addEventListener('pointerleave', () => ghost.visible = false);
+canvas.addEventListener('pointerup', e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  const quick = performance.now() - down.t < 450;
+  const btn = down.b; down = null;
+  if (moved > 6 || !quick || btn !== 0) return;
+  const cell = pick(e);
+  if (!cell) return;
+  if (cell.remove) tryRemove(cell.x, cell.y, cell.z);
+  else if (!inBounds(cell.x, cell.y, cell.z)) toast(cell.y >= MAX_H ? `최대 ${MAX_H}층까지 쌓을 수 있어요` : '바닥 영역 안에 놓아주세요');
+  else tryPlace(cell.x, cell.y, cell.z, S.color);
+  if (e.pointerType === 'mouse') showGhost(pick(e));
+  renderUI();
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) bake(); }
+  if (e.key === 'r' || e.key === 'R') toggleMode();
+});
+
+function focusBuilding() {
+  const ty = Math.max(1.5, height * BH * 0.5);
+  controls.target.set(0, ty, 0);
+  const dist = Math.max(18, height * BH * 1.6 + 10);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  camera.position.copy(controls.target).add(dir.multiplyScalar(dist));
+}
+
+// ================= UI =================
+const $ = id => document.getElementById(id);
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600); }
+function floatText(txt, x, y) { const f = document.createElement('div'); f.className = 'float'; f.textContent = txt; f.style.left = (x - 20) + 'px'; f.style.top = y + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); }
+
+function buildUI() {
+  $('palette').innerHTML = COLORS.map((c, i) => `<button data-color="${i}" style="background:${c}" title="색 ${i + 1}"></button>`).join('');
+  $('tab-prod').innerHTML = `<h3>벽돌 생산 시설 (코인으로 구입)</h3>` + PRODUCERS.map(p => `
+    <div class="item" data-prod="${p.id}"><div class="icon">${p.icon}</div>
+      <div class="info"><div class="name">${p.name}</div><div class="desc" id="pd-${p.id}"></div></div>
+      <div class="right"><div class="cost" id="pc-${p.id}"></div><div class="lv" id="po-${p.id}"></div></div></div>`).join('') +
+    `<div class="small">🧱 벽돌은 쌓는 재료, 🪙 코인은 쌓인 건물에서 나와요. 높이 쌓을수록 코인이 늘어나요!</div>`;
+  $('activeList').innerHTML = ACTIVES.map(a => `
+    <div class="item" data-act="${a.id}"><div class="icon">${a.icon}</div>
+      <div class="info"><div class="name">${a.name}</div><div class="desc">${a.desc} · 재사용 ${a.cd}초</div></div>
+      <div class="right"><div class="cost" id="ac-${a.id}"></div></div></div>`).join('');
+  $('passiveList').innerHTML = PASSIVES.map(p => `
+    <div class="item" data-pas="${p.id}"><div class="icon">${p.icon}</div>
+      <div class="info"><div class="name">${p.name} <span class="lv" id="sl-${p.id}"></span></div><div class="desc" id="sd-${p.id}"></div></div>
+      <div class="right"><div class="cost" id="sc-${p.id}"></div></div></div>`).join('') +
+    `<div class="row"><button class="btn ghost" id="craneToggle" style="flex:1"></button></div>`;
+  $('skillbar').innerHTML = ACTIVES.map(a => `<button class="skillbtn hidden" data-use="${a.id}" title="${a.name}">${a.icon}<div class="cdmask"></div><div class="cdtext"></div></button>`).join('');
+  $('nameInput').value = S.name;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-prod],[data-act],[data-pas],[data-use],[data-color],[data-tab]');
+  if (!t) return;
+  if (t.dataset.prod) { const p = PRODUCERS.find(x => x.id === t.dataset.prod), c = prodCost(p); if (S.coins >= c) { S.coins -= c; S.prod[p.id]++; } }
+  else if (t.dataset.pas) { const p = PASSIVES.find(x => x.id === t.dataset.pas), c = pasCost(p); if (S.pas[p.id] < p.max && S.coins >= c) { S.coins -= c; S.pas[p.id]++; toast(`${p.icon} ${p.name} Lv.${S.pas[p.id]}!`); } }
+  else if (t.dataset.act) { const a = ACTIVES.find(x => x.id === t.dataset.act); if (S.act[a.id]) useActive(a.id); else if (S.coins >= a.unlock) { S.coins -= a.unlock; S.act[a.id] = true; toast(`${a.icon} ${a.name}을(를) 배웠어요! 왼쪽 아래 버튼으로 써요`); } }
+  else if (t.dataset.use) useActive(t.dataset.use);
+  else if (t.dataset.color) { S.color = +t.dataset.color; if (mode === 'remove') toggleMode(); }
+  else if (t.dataset.tab) {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b === t));
+    ['prod', 'skill', 'multi'].forEach(n => $('tab-' + n).classList.toggle('hidden', n !== t.dataset.tab));
+    $('side').classList.remove('collapsed');
+  }
+  renderUI();
+});
+$('bake').addEventListener('click', e => bake(e));
+function toggleMode() { mode = mode === 'build' ? 'remove' : 'build'; ghost.visible = false; renderUI(); }
+$('modeBtn').addEventListener('click', toggleMode);
+$('focusBtn').addEventListener('click', focusBuilding);
+$('sideToggle').addEventListener('click', () => $('side').classList.toggle('collapsed'));
+$('hostBtn').addEventListener('click', () => hostRoom());
+$('joinBtn').addEventListener('click', () => joinRoom($('codeInput').value));
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('codeInput').value); });
+$('leaveBtn').addEventListener('click', () => leave());
+$('cheerBtn').addEventListener('click', () => {
+  if (net.role === 'host') broadcast({ t: 'cheer', from: S.name });
+  else if (net.role === 'client') net.conn.send({ t: 'cheer' });
+  toast('📣 응원을 보냈어요!');
+});
+$('nameInput').addEventListener('change', e => { S.name = e.target.value.trim().slice(0, 12) || S.name; e.target.value = S.name; if (net.role === 'host') hostPlayers(); save(); });
+$('saveBtn').addEventListener('click', () => { save(); toast('💾 저장했어요'); });
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('정말 처음부터 시작할까요? 벽돌, 코인, 스킬, 내 건물이 모두 사라져요.')) return;
+  leave(' ');
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  S = fresh(); stormUntil = 0; clearBricks(); buildUI(); renderUI(); renderMulti();
+});
+document.addEventListener('click', e => { if (e.target.id === 'craneToggle') { S.crane = !S.crane; renderUI(); } });
+
+function setCls(el, ok) { el.classList.toggle('can', ok); el.classList.toggle('cant', !ok); }
+function renderUI() {
+  $('bricks').textContent = fmt(S.bricks);
+  $('coins').textContent = fmt(S.coins);
+  $('brickRate').textContent = '+' + fmt(brickRate()) + '/초';
+  $('coinRate').textContent = '+' + fmt(coinRate()) + '/초';
+  $('clickVal').textContent = '+' + fmt(clickVal());
+  $('heightInfo').textContent = `🏢 높이 ${height}층 · 벽돌 ${bricks.size.toLocaleString()}개`;
+  const g = GOALS.find(g => !S.goals.includes(g.h));
+  $('goalInfo').textContent = g ? `🎯 다음 목표: ${g.h}층 "${g.t}" (보상 ${fmt(g.r)}🪙)` : '🏆 모든 목표 달성!';
+  $('netInfo').textContent = net.role === 'solo' ? '' : `👥 ${net.role === 'host' ? '방장' : '참가 중'} · ${playerCount()}명 · 코드 ${net.code}`;
+  document.querySelectorAll('#palette button').forEach((b, i) => b.classList.toggle('on', i === S.color && mode === 'build'));
+  $('modeBtn').textContent = mode === 'build' ? '🧱 쌓기' : '🔨 부수기';
+  $('modeBtn').classList.toggle('remove', mode === 'remove');
+
+  for (const p of PRODUCERS) {
+    const c = prodCost(p);
+    setCls(document.querySelector(`[data-prod="${p.id}"]`), S.coins >= c);
+    $('pc-' + p.id).textContent = fmt(c) + '🪙';
+    $('po-' + p.id).textContent = S.prod[p.id] + '개';
+    $('pd-' + p.id).textContent = `${p.desc} · 1개당 초당 ${fmt(p.rate * Math.pow(1.25, S.pas.gear))}🧱`;
+  }
+  for (const p of PASSIVES) {
+    const lv = S.pas[p.id], maxed = lv >= p.max, c = pasCost(p);
+    setCls(document.querySelector(`[data-pas="${p.id}"]`), !maxed && S.coins >= c);
+    $('sl-' + p.id).textContent = 'Lv.' + lv;
+    $('sd-' + p.id).textContent = maxed ? p.eff(lv) + ' (최대)' : `${p.eff(lv)} → ${p.eff(lv + 1)}`;
+    $('sc-' + p.id).textContent = maxed ? 'MAX' : fmt(c) + '🪙';
+  }
+  $('craneToggle').textContent = S.pas.crane ? (S.crane ? '🏗️ 자동 크레인: 켜짐 (눌러서 끄기)' : '🏗️ 자동 크레인: 꺼짐 (눌러서 켜기)') : '🏗️ 자동 크레인은 패시브를 배우면 쓸 수 있어요';
+  for (const a of ACTIVES) {
+    const el = document.querySelector(`[data-act="${a.id}"]`);
+    const left = Math.max(0, ((S.cd[a.id] || 0) - now()) / 1000);
+    if (S.act[a.id]) { setCls(el, left <= 0); $('ac-' + a.id).textContent = left > 0 ? Math.ceil(left) + '초' : '사용!'; }
+    else { setCls(el, S.coins >= a.unlock); $('ac-' + a.id).textContent = fmt(a.unlock) + '🪙'; }
+    const sb = document.querySelector(`[data-use="${a.id}"]`);
+    sb.classList.toggle('hidden', !S.act[a.id]);
+    sb.querySelector('.cdmask').style.height = (left / a.cd * 100) + '%';
+    sb.querySelector('.cdtext').textContent = left > 0 ? Math.ceil(left) : '';
+    sb.classList.toggle('active', a.id === 'storm' && storm());
+  }
+  const bb = $('buffbar');
+  if (storm()) { bb.style.display = 'block'; bb.textContent = `⚡ 벽돌 폭풍 ${Math.ceil((stormUntil - now()) / 1000)}초`; } else bb.style.display = 'none';
+}
+function renderMulti() {
+  const on = net.role !== 'solo';
+  $('multiSolo').classList.toggle('hidden', on);
+  $('multiOn').classList.toggle('hidden', !on);
+  if (on) {
+    $('roomCode').textContent = net.code;
+    $('roomLabel').textContent = net.role === 'host' ? '내 방 코드' : '참가한 방 코드';
+    $('shareHint').textContent = net.role === 'host' ? '친구에게 이 게임 링크와 코드를 보내주세요. 방장이 창을 닫으면 방이 끝나요.' : '방장의 건물에 함께 쌓고 있어요.';
+    $('playerList').innerHTML = net.players.map(p => `<div>🧑‍🔧 ${String(p.name).replace(/[<>&]/g, '')}</div>`).join('') || '<div>…</div>';
+  }
+  renderUI();
+}
+
+// ================= 저장 =================
+function save() {
+  S.last = now();
+  if (net.role !== 'client') S.solo = serialize();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw), f = fresh();
+    S = Object.assign(f, d);
+    S.prod = Object.assign(f.prod, d.prod || {});
+    S.pas = Object.assign(f.pas, d.pas || {});
+    loadBricks(S.solo);
+    const sec = Math.min((now() - (d.last || now())) / 1000, 8 * 3600);
+    if (sec > 30) {
+      const gb = brickRate() * sec * 0.5, gc = coinRate() * sec * 0.5;
+      S.bricks += gb; S.coins += gc;
+      if (gb + gc >= 1) setTimeout(() => toast(`🌙 쉬는 동안 🧱${fmt(gb)} · 🪙${fmt(gc)}을 모았어요`), 500);
+    }
+  } catch (e) { console.warn(e); }
+}
+window.addEventListener('beforeunload', save);
+setInterval(save, 10000);
+
+// ================= 루프 =================
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+load(); buildUI(); resize(); renderUI(); renderMulti();
+if (bricks.size) focusBuilding();
+let lastT = now(), craneAcc = 0, uiAcc = 0;
+function loop() {
+  const t = now(), dt = Math.min((t - lastT) / 1000, 3600); lastT = t;
+  S.bricks += brickRate() * dt;
+  S.coins += coinRate() * dt;
+  if (S.pas.crane && S.crane) {
+    craneAcc = Math.min(craneAcc + S.pas.crane * dt, Math.max(5, S.pas.crane));
+    if (craneAcc >= 1 && S.bricks >= 1) { const n = autoPlace(Math.floor(craneAcc)); craneAcc -= Math.max(n, 1); if (craneAcc < 0) craneAcc = 0; }
+  }
+  for (const g of GOALS) if (height >= g.h && !S.goals.includes(g.h)) { S.goals.push(g.h); S.coins += g.r; toast(`🏆 ${g.h}층 "${g.t}" 달성! 보상 ${fmt(g.r)}🪙`); }
+  uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; renderUI(); }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+loop();
+window.__game = { get S() { return S; }, net, bricks, tryPlace, bake, autoPlace, get height() { return height; } };
+</script>
+</body>
+</html>
