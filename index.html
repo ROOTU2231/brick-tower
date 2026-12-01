@@ -816,6 +816,7 @@ $('saveBtn').addEventListener('click', () => { save(); toast('💾 저장했어�
 $('resetBtn').addEventListener('click', () => {
   if (!confirm('정말 처음부터 시작할까요? 코인, 업그레이드, 건물이 모두 사라져요.')) return;
   leave(' ');
+  resetting = true;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   location.reload();
 });
@@ -826,7 +827,9 @@ function loadWorld(w) {
   W.level = w.level || 1; W.filled = new Set(w.filled || []); W.pallets = (w.pallets || [0, 0, 0, 0]).slice(); completing = false;
   rebuildBuilding();
 }
+let resetting = false;
 function save() {
+  if (resetting) return;
   S.last = now(); S.carry = player.carry.slice();
   if (net.role !== 'client') S.world = worldSnapshot();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
