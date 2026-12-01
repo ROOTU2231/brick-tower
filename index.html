@@ -857,8 +857,8 @@ addEventListener('resize', resize); resize();
 setTimeout(() => toast('🧱 들판의 벽돌을 주워서 같은 색 팔레트에 정리하면 건물이 올라가요!'), 600);
 
 let lastT = performance.now(), spawnAcc = 0, uiAcc = 0, unloadAcc = 0, clock = 0;
-function loop() {
-  const tNow = performance.now(), dt = Math.min((tNow - lastT) / 1000, 0.1); lastT = tNow; clock += dt;
+function update(dt) {
+  clock += dt;
   // 이동
   let mx = 0, mz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1;
@@ -910,11 +910,15 @@ function loop() {
   camera.position.lerp(want, Math.min(1, dt * 5)); camera.lookAt(target.x, 1, target.z);
   sun.position.set(player.x + 12, 25, player.z + 8); sun.target.position.set(player.x, 0, player.z);
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; renderUI(); }
-  renderer.render(scene, camera);
-  requestAnimationFrame(loop);
 }
+function frame() {
+  const tNow = performance.now(), dt = Math.min((tNow - lastT) / 1000, 0.1); lastT = tNow;
+  update(dt); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+// 창이 가려져 화면 갱신이 멈춰도(특히 방장) 게임은 계속 돌아가게
+setInterval(() => { const tNow = performance.now(); if (tNow - lastT < 300) return; const dt = Math.min((tNow - lastT) / 1000, 1); lastT = tNow; update(dt); }, 250);
 camera.position.set(player.x, 12, player.z + 11);
-loop();
+frame();
 window.__game = { get S() { return S; }, W, player, field, net, others, get BP() { return BP; }, requestPick, useAct };
 </script>
 </body>
