@@ -921,14 +921,18 @@ function throwBrick() {
 }
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
-    const p = projs[i], step = 16 * dt;
-    p.x += p.dx * step; p.z += p.dz * step; p.d += step;
+    const p = projs[i], total = Math.min(16 * dt, p.range - p.d + 0.01), n = Math.max(1, Math.ceil(total / 0.3));
+    let done = false;
+    for (let s = 0; s < n && !done; s++) { // 프레임이 끊겨도 지나치지 않게 잘게 나눠 이동
+      const step = total / n;
+      p.x += p.dx * step; p.z += p.dz * step; p.d += step;
+      done = p.d >= p.range || !allowed(p.x, p.z);
+      if (p.mine && !done) for (const [id, o] of others) {
+        if ((o.tx - p.x) ** 2 + (o.tz - p.z) ** 2 < 0.65 || (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 0.65) { sendHit(id, o); done = true; break; }
+      }
+    }
     const k = Math.min(p.d / p.range, 1);
     p.m.position.set(p.x, 1.2 + Math.sin(k * Math.PI) * 1.2 - k * 0.9, p.z); p.m.rotation.x += dt * 12; p.m.rotation.y += dt * 9;
-    let done = k >= 1 || !allowed(p.x, p.z);
-    if (p.mine && !done) for (const [id, o] of others) {
-      if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 0.65) { sendHit(id, o); done = true; break; }
-    }
     if (done) {
       scene.remove(p.m); projs.splice(i, 1);
       if (p.mine) { let x = p.x, z = p.z; if (!allowed(x, z)) { x -= p.dx; z -= p.dz; } dropAt([p.k], x, z); }
